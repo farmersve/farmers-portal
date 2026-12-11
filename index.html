@@ -3137,7 +3137,7 @@ Portal.refsNuevas = new Set();
 
 async function facturasConSms(){
   try {
-    const compras=await llamarPortal('comprasMonitor');
+    const compras=await llamarPortal('pedidosMonitor');
     Portal.facturasBloqueadas=false;
     return compras;
   } catch(error){
@@ -3148,9 +3148,9 @@ async function facturasConSms(){
 }
 function accesoFacturas(){
   if(!Portal.facturasBloqueadas)return '';
-  return '<div class="mp-nota"><b>Facturas del Monitor</b><p>'+ (Portal.tokenData?.telRegistrado
-    ? 'Verifica el celular registrado de tu empresa para consultar las facturas y reponer las cantidades de tu última compra.</p><button type="button" class="pm-bt" data-sms-facturas>Verificar por SMS</button>'
-    : 'Pídele a Farmers que registre el celular autorizado para consultar tus facturas por SMS.</p>')+'</div>';
+  return '<div class="mp-nota"><b>Pedidos del Monitor</b><p>'+ (Portal.tokenData?.telRegistrado
+    ? 'Verifica el celular registrado de tu empresa para consultar los pedidos de tus sucursales.</p><button type="button" class="pm-bt" data-sms-facturas>Verificar por SMS</button>'
+    : 'Pídele a Farmers que registre el celular autorizado para consultar tus pedidos por SMS.</p>')+'</div>';
 }
 document.getElementById('ped-body').addEventListener('click',e=>{
   if(!e.target.closest('[data-sms-facturas]'))return;
@@ -3163,10 +3163,8 @@ function facturasParaRecompra(facturas) {
   })).sort((a,b)=>b.fechaStr.localeCompare(a.fechaStr));
 }
 function fichaFactura(f){
-  const importe=v=>v==null?'—':'$ '+Number(v).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const fecha=String(f.fecha||'').split('-').reverse().join('/');
   const cantidad=f.items.reduce((s,i)=>s+i.qty,0);
-  return '<details class="pf-historica"><summary><strong>Factura '+pEsc(f.numero)+'</strong><span>'+pEsc(f.sucursal||'Compra del cliente')+'</span><small>'+pEsc(fecha)+' · '+vdNum(cantidad)+' piezas · '+pEsc(f.moneda)+' '+importe(f.total)+'</small></summary><div>'+f.items.map(i=>'<div class="pf-linea"><b>'+pEsc(i.ref)+'</b><span>'+pEsc(i.desc)+'</span><strong>'+vdNum(i.qty)+' uds.</strong></div>').join('')+'</div></details>';
+  return '<details class="pf-historica"><summary><strong>Pedido '+pEsc(f.pedido)+'</strong><span>'+pEsc(f.sucursal)+'</span><small>'+pEsc(f.estado)+' · '+vdNum(cantidad)+' piezas</small></summary><div>'+f.items.map(i=>'<div class="pf-linea"><b>'+pEsc(i.ref)+'</b><span>'+pEsc(i.desc)+'</span><strong>'+vdNum(i.qty)+' uds.</strong></div>').join('')+'</div></details>';
 }
 function facturasSinPedido(){
 
@@ -3226,7 +3224,7 @@ function abrirRecompra(api) {
       const q=draft().get(p.r)||0;
       if(revision&&!q)return;
       const row=document.createElement('article');
-      const pasado=prev!==undefined?(facturada?'Última compra de esta sucursal: ':'Último pedido de esta sucursal: ')+prev+' piezas':historial[p.r]?'Compra anterior del cliente':'Del catálogo disponible';
+      const pasado=prev!==undefined?'Último pedido de esta sucursal: '+prev+' piezas':historial[p.r]?'Compra anterior del cliente':'Del catálogo disponible';
       row.innerHTML='<div class="rc-info"><div class="rc-img">'+api.icono('image',23)+'</div><div><small>'+esc(p.r)+'</small><h3>'+esc(api.nombre(p))+'</h3><b>'+dinero(precio)+'</b> / pieza</div></div><div class="rc-meta">'+(revision?q+' piezas · '+dinero(q*precio):esc(pasado)+(api.stockModo==='exacto'?' · Disponible para asignar: '+limite(p.r):''))+'</div>';
       if(!revision){
         row.insertAdjacentHTML('beforeend','<div class="rc-q"><label for="rc-q-'+i+'">Piezas</label><div><button data-n="-1" aria-label="Restar una pieza">−</button><input id="rc-q-'+i+'" aria-label="Piezas de '+esc(p.r)+'" inputmode="numeric" type="number" min="0" step="1" value="'+q+'"><button data-n="1" aria-label="Sumar una pieza">+</button></div></div>');

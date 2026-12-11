@@ -479,7 +479,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 #rc-open{display:flex;align-items:center;gap:10px;margin:16px var(--gutter);padding:13px 18px;border-radius:14px;background:#172750;color:#fff;font-size:15px;font-weight:600;cursor:pointer}.recompra{box-sizing:border-box;width:min(500px,96vw);max-height:91vh;max-height:91dvh;border:0;border-radius:18px;padding:0;background:#f4f6fb;color:#172344;box-shadow:0 20px 80px #0f183c40}.recompra[open]{display:flex;flex-direction:column}.recompra::backdrop{background:#0f183c99}.recompra header,.recompra footer,.rc-q,.rc-info{display:flex;align-items:center;justify-content:space-between;gap:10px}.recompra header{padding:18px;background:#172650;color:white}.recompra h2{font-size:22px;letter-spacing:-.6px;margin:5px 0 0}.recompra button,.recompra select,.recompra input{font:inherit}.recompra button{min-height:42px;padding:0 12px;background:white;border:1px solid #cfd4e1;border-radius:9px;color:#20305a;cursor:pointer}.recompra header button{font-size:23px}.rc-sede{padding:10px 16px;font-size:13px}.rc-sede select{display:block;width:100%;margin-top:4px;padding:8px;border:1px solid #cbd1df;background:white;color:#172650;border-radius:8px}.rc-list{overflow:auto;overscroll-behavior:contain;padding:0 14px 12px;min-height:0}.rc-list article{padding:12px;background:white;border:1px solid #e1e5ed;border-radius:12px;margin:7px 0}.rc-info{justify-content:flex-start;font-size:13px}.rc-info h3{font-size:15px;margin:3px 0;line-height:1.22}.rc-info small{color:#62458c;font-weight:650}.rc-img{flex:0 0 62px;height:62px;display:grid;place-items:center;background:#f1f2f7;border-radius:8px;overflow:hidden}.rc-img img{width:100%;height:100%;object-fit:contain}.rc-meta,.rc-q label{font-size:12px;color:#59657b}.rc-meta{margin:9px 0 3px}.rc-q input{width:57px;text-align:center;height:42px;border:1px solid #ccd1dd;border-radius:6px}.rc-q button{width:40px}.rc-aviso{font-size:13px;color:#733e07;padding:0 14px}.recompra footer{padding:12px;background:white;border-top:1px solid #dfe3ec}.recompra footer small,.recompra footer strong{display:block}.recompra footer strong{font-size:21px}.recompra footer [data-go]{background:#233765;color:white}.recompra button:disabled{opacity:.55}
-</style>
+.pf-historica{margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}.pf-historica summary{cursor:pointer;padding:14px;color:var(--ink)}.pf-historica summary span,.pf-historica summary small{display:block;margin:4px 0 0;color:var(--muted)}.pf-linea{display:grid;grid-template-columns:64px 1fr auto;gap:8px;padding:9px 14px;border-top:1px solid var(--line);font-size:13px}</style>
 
 </head>
 <body>
@@ -3054,7 +3054,7 @@ async function vdElegirCliente(ctoken){
     if (!d.exists() || d.data().tipo === 'vendedor') { alert('Ese cliente ya no tiene un link válido. Avísale a la oficina.'); showScreen('screen-vendedor'); return; }
     const data = d.data();
     if (data.activo === false) { alert('El link de ' + (data.clienteNombre || 'este cliente') + ' está desactivado. Avísale a la oficina.'); showScreen('screen-vendedor'); return; }
-    Portal.misPedidos = []; Portal.historialCompras = {};
+    Portal.misPedidos = []; Portal.facturasMonitor=[]; Portal.facturasBloqueadas=false; Portal.historialCompras = {};
     Portal.token = ctoken;
     Portal.tokenData = data; pmInit();
     Portal.carrito = {}; Portal.pedidoEmitido = null; Portal.notas = '';
@@ -3135,6 +3135,46 @@ function vdPostEnvio(){
 Portal.misPedidos = [];
 Portal.refsNuevas = new Set();
 
+async function facturasConSms(){
+  try {
+    const compras=await llamarPortal('comprasMonitor');
+    Portal.facturasBloqueadas=false;
+    return compras;
+  } catch(error){
+    if(!String(error.code).endsWith('permission-denied')) throw error;
+    Portal.facturasMonitor=[]; Portal.facturasBloqueadas=true;
+    return [];
+  }
+}
+function accesoFacturas(){
+  if(!Portal.facturasBloqueadas)return '';
+  return '<div class="mp-nota"><b>Facturas del Monitor</b><p>'+ (Portal.tokenData?.telRegistrado
+    ? 'Verifica el celular registrado de tu empresa para consultar las facturas y reponer las cantidades de tu última compra.</p><button type="button" class="pm-bt" data-sms-facturas>Verificar por SMS</button>'
+    : 'Pídele a Farmers que registre el celular autorizado para consultar tus facturas por SMS.</p>')+'</div>';
+}
+document.getElementById('ped-body').addEventListener('click',e=>{
+  if(!e.target.closest('[data-sms-facturas]'))return;
+  document.getElementById('ped-modal').classList.remove('active');
+  candadoMostrar(Portal.tokenData);
+});
+function facturasParaRecompra(facturas) {
+  return facturas.map(f=>({
+    estado:'facturado',fechaStr:f.fecha||'',items:f.items.map(i=>({...i,porPunto:f.puntoId?{[f.puntoId]:i.qty}:{}}))
+  })).sort((a,b)=>b.fechaStr.localeCompare(a.fechaStr));
+}
+function fichaFactura(f){
+  const importe=v=>v==null?'—':'$ '+Number(v).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const fecha=String(f.fecha||'').split('-').reverse().join('/');
+  const cantidad=f.items.reduce((s,i)=>s+i.qty,0);
+  return '<details class="pf-historica"><summary><strong>Factura '+pEsc(f.numero)+'</strong><span>'+pEsc(f.sucursal||'Compra del cliente')+'</span><small>'+pEsc(fecha)+' · '+vdNum(cantidad)+' piezas · '+pEsc(f.moneda)+' '+importe(f.total)+'</small></summary><div>'+f.items.map(i=>'<div class="pf-linea"><b>'+pEsc(i.ref)+'</b><span>'+pEsc(i.desc)+'</span><strong>'+vdNum(i.qty)+' uds.</strong></div>').join('')+'</div></details>';
+}
+function facturasSinPedido(){
+
+  return (Portal.facturasMonitor||[]).filter(f=>!Portal.misPedidos.some(p=>facturaDePedido(f,p))).map(fichaFactura).join('');
+}
+
+function facturaDePedido(f,p){return Boolean(f.portalId ? p._id===f.portalId : f.pedido && p.numPedidoMonitor===f.pedido)}
+
 function abrirRecompra(api) {
   const dialog = document.createElement('dialog');
   dialog.className = 'recompra';
@@ -3147,7 +3187,7 @@ function abrirRecompra(api) {
   const actual = r => puntos.length ? Number(carrito[r]?.porPunto?.[sede] || 0) : Number(carrito[r]?.qty || 0);
   const limite = r => Math.max(0,(saldos ? Number(saldos[r]?.disponible || 0) : api.disponible(r)) - ((carrito[r]?.qty || 0)-actual(r)));
   function preparar() {
-    const prev = new Map();
+    const prev = new Map(), facturadas = new Set();
     for (const pd of pedidos) {
       if (pd.estado === 'rechazado' || pd.estado === 'anulado') continue;
       const porRef = new Map();
@@ -3155,9 +3195,9 @@ function abrirRecompra(api) {
         const qty = puntos.length ? Number(it.porPunto?.[sede] || 0) : Number(it.qty || 0);
         if (qty > 0) porRef.set(it.ref,(porRef.get(it.ref)||0)+qty);
       }
-      for (const [ref,qty] of porRef) if (!prev.has(ref)) prev.set(ref,qty);
+      for (const [ref,qty] of porRef) if (!prev.has(ref)){prev.set(ref,qty);if(pd.estado==='facturado')facturadas.add(ref)}
     }
-    lineas = productos.filter(p=>limite(p.r)>0 || actual(p.r)>0).map(p=>({p,prev:prev.get(p.r),precio:api.precio(p)}))
+    lineas = productos.filter(p=>limite(p.r)>0 || actual(p.r)>0).map(p=>({p,prev:prev.get(p.r),facturada:facturadas.has(p.r),precio:api.precio(p)}))
       .sort((a,b)=>Number(b.prev!==undefined)-Number(a.prev!==undefined) || Number(!!historial[b.p.r])-Number(!!historial[a.p.r]));
     if (!drafts.has(sede)) drafts.set(sede,new Map(lineas.map(({p,prev})=>[p.r,Math.min(limite(p.r),carrito[p.r]?actual(p.r):(prev||0))])));
   }
@@ -3177,11 +3217,16 @@ function abrirRecompra(api) {
     const opciones=sedes.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===sede?'selected':'')+'>'+esc(s.nombre)+'</option>').join('');
     dialog.innerHTML='<header><div><small>FARMERS · CATÁLOGO</small><h2>'+(revision?'Revisa tu pedido':'Volver a pedir por sucursal')+'</h2></div><button data-close aria-label="Cerrar recompra">×</button></header><label class="rc-sede">Sucursal<select '+(revision?'disabled':'')+'>'+opciones+'</select></label><div class="rc-list"></div><div class="rc-aviso" role="status"></div><footer><div><small>Subtotal '+esc(moneda)+'</small><strong class="rc-total"></strong><small class="rc-res"></small></div><div>'+(revision?'<button data-edit>Editar</button>':'')+'<button data-go>'+(revision?'Pasar al carrito':'Revisar subtotal')+'</button></div></footer>';
     const list=dialog.querySelector('.rc-list');
-    lineas.forEach(({p,prev,precio},i)=>{
+    if(!revision && Portal.facturasBloqueadas){
+      list.insertAdjacentHTML('beforeend',accesoFacturas());
+      const sms=list.querySelector('[data-sms-facturas]');
+      if(sms)sms.onclick=()=>{dialog.close();candadoMostrar(Portal.tokenData)};
+    }
+    lineas.forEach(({p,prev,precio,facturada},i)=>{
       const q=draft().get(p.r)||0;
       if(revision&&!q)return;
       const row=document.createElement('article');
-      const pasado=prev!==undefined?'Último pedido de esta sucursal: '+prev+' piezas':historial[p.r]?'Compra anterior del cliente':'Del catálogo disponible';
+      const pasado=prev!==undefined?(facturada?'Última compra de esta sucursal: ':'Último pedido de esta sucursal: ')+prev+' piezas':historial[p.r]?'Compra anterior del cliente':'Del catálogo disponible';
       row.innerHTML='<div class="rc-info"><div class="rc-img">'+api.icono('image',23)+'</div><div><small>'+esc(p.r)+'</small><h3>'+esc(api.nombre(p))+'</h3><b>'+dinero(precio)+'</b> / pieza</div></div><div class="rc-meta">'+(revision?q+' piezas · '+dinero(q*precio):esc(pasado)+(api.stockModo==='exacto'?' · Disponible para asignar: '+limite(p.r):''))+'</div>';
       if(!revision){
         row.insertAdjacentHTML('beforeend','<div class="rc-q"><label for="rc-q-'+i+'">Piezas</label><div><button data-n="-1" aria-label="Restar una pieza">−</button><input id="rc-q-'+i+'" aria-label="Piezas de '+esc(p.r)+'" inputmode="numeric" type="number" min="0" step="1" value="'+q+'"><button data-n="1" aria-label="Sumar una pieza">+</button></div></div>');
@@ -3232,11 +3277,11 @@ function abrirRecompra(api) {
 document.getElementById('rc-open').onclick=async function(){
   const btn=this, token=Portal.token;btn.disabled=true;
   try {
-    const pedidos=await llamarPortal('pedidos');
+    const [pedidos,facturas]=await Promise.all([llamarPortal('pedidos'),facturasConSms()]);
     if(Portal.token!==token)return;
     const ordenados=pedidos.map(d=>({...d.datos,_id:d.id})).sort((a,b)=>String(b.fechaStr||'').localeCompare(String(a.fechaStr||'')));
     Portal.misPedidos=ordenados;
-    abrirRecompra({puntos:PM.puntos,productos:Portal.productos,pedidos:ordenados,historial:Portal.historialCompras,carrito:Portal.carrito,
+    abrirRecompra({puntos:PM.puntos,productos:Portal.productos,pedidos:[...facturasParaRecompra(facturas),...ordenados.filter(p=>!facturas.some(f=>facturaDePedido(f,p)))],historial:Portal.historialCompras,carrito:Portal.carrito,
       escapar:pEsc,moneda:Portal.tokenData.configVista?.moneda||'USD',cliente:Portal.tokenData.clienteNombre||'Mi cuenta',
       disponible:disponibleProducto,precio:getPrecio,icono:pic,imagen:portalImgDe,nombre:p=>descLimpia(p)||p.d||p.r,
       stockModo:Portal.tokenData.configVista?.mostrarStock,
@@ -3275,14 +3320,15 @@ function pvCalcularNuevos(){
 async function portalHistorialCargar(){
   try {
     const clienteConsultado = Portal.token;
-    var qs = await getDocs(query(collection(db, 'portal_pedidos'), where('token', '==', Portal.token)));
+    var [qs, facturas] = await Promise.all([getDocs(query(collection(db, 'portal_pedidos'), where('token', '==', Portal.token))),facturasConSms()]);
     var arr = [];
     qs.forEach(function(d){ var x = d.data(); x._id = d.id; arr.push(x); });
     arr.sort(function(a,b){ return String(b.fechaStr||'').localeCompare(String(a.fechaStr||'')); });
     if (Portal.token !== clienteConsultado) return;
+    Portal.facturasMonitor = facturas; Portal.errorHistorial = false;
     Portal.misPedidos = arr;
     portalVendeSoloRender();
-  } catch(e){ console.warn('[PV] historial:', e); }
+  } catch(e){ Portal.errorHistorial=true; if(document.getElementById('ped-modal')?.classList.contains('active')) pintarMisPedidos(); console.warn('[PV] historial:', e); }
 }
 const ETAPAS = [['pendiente', 'Recibido'], ['procesado', 'En preparación'], ['embalado', 'Embalado'], ['despachado', 'Despachado']];
 function _pvIdx(e){ for (var i = 0; i < ETAPAS.length; i++) if (ETAPAS[i][0] === e) return i; return 0; }
@@ -3345,12 +3391,14 @@ function pintarMisPedidos(abrirId){
   var abiertos = {}; body.querySelectorAll('.mp-item.abierto').forEach(function(x){ abiertos[x.dataset.mp] = 1; });
   if (abrirId) abiertos[abrirId] = 1;
   var peds = Portal.misPedidos || [];
-  if (!peds.length) {
+  const facturasHtml=accesoFacturas()+facturasSinPedido();
+  if (!peds.length && !facturasHtml && Portal.errorHistorial){body.textContent='No se pudo cargar el historial. Cierra y vuelve a abrir Mis pedidos.';return}
+  if (!peds.length && !facturasHtml) {
     body.innerHTML = '<div class="cart-empty"><div class="np-ic">' + pic('list', 24) + '</div><b>Aún no tienes pedidos</b>Cuando envíes un pedido desde el portal, aquí verás en qué etapa va.</div>';
     return;
   }
   var simb = simboloMoneda();
-  body.innerHTML = peds.map(function(pd){
+  body.innerHTML = facturasHtml + peds.map(function(pd){
     var idx = pd.estado === 'rechazado' ? -1 : _pvIdx(pd.estado);
     var items = pd.items || [];
     return '<div class="mp-item e-' + pEsc(pd.estado || 'pendiente') + (abiertos[pd._id] ? ' abierto' : '') + '" data-mp="' + pEsc(pd._id) + '">' +
@@ -3359,7 +3407,7 @@ function pintarMisPedidos(abrirId){
       (pd.estado === 'rechazado'
         ? '<div class="mp-linea" style="padding:0 16px 14px;">' + pic('info', 16) + ' Este pedido no se procesó. Escríbenos si tienes dudas.</div>'
         : '<div class="mp-etapas">' + ETAPAS.map(function(x, i){ return '<div class="mp-et' + (i <= idx ? ' on' : '') + '"><i></i>' + x[1] + '</div>'; }).join('') + '</div>') +
-      '<div class="mp-det">' + (pd.tomadoPor ? '<div class="mp-nota">Pedido asistido por ' + pEsc(pd.tomadoPor.nombre || 'Farmers') + '</div>' : '') + '<table>' + items.map(function(it){
+      '<div class="mp-det">' + (Portal.facturasMonitor||[]).filter(f=>facturaDePedido(f,pd)).map(fichaFactura).join('') + (pd.tomadoPor ? '<div class="mp-nota">Pedido asistido por ' + pEsc(pd.tomadoPor.nombre || 'Farmers') + '</div>' : '') + '<table>' + items.map(function(it){
         return '<tr><td>' + pEsc(it.ref) + '</td><td class="mp-d">' + pEsc(descLimpia({ r: it.ref, d: it.desc }) || it.desc || '') + '</td><td>' + vdNum(it.qty) + ' uds<br><span style="color:var(--muted)">' + simb + ' ' + ((parseFloat(it.qty) || 0) * (parseFloat(it.precioMostrado) || 0)).toFixed(2) + '</span></td></tr>';
       }).join('') + '</table>' + (pd.notas ? '<div class="mp-nota"><b>Notas:</b> ' + pEsc(pd.notas) + '</div>' : '') + '</div>' +
     '</div>';

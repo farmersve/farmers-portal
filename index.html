@@ -3405,7 +3405,8 @@ function pintarMisPedidos(abrirId){
       (pd.estado === 'rechazado'
         ? '<div class="mp-linea" style="padding:0 16px 14px;">' + pic('info', 16) + ' Este pedido no se procesó. Escríbenos si tienes dudas.</div>'
         : '<div class="mp-etapas">' + ETAPAS.map(function(x, i){ return '<div class="mp-et' + (i <= idx ? ' on' : '') + '"><i></i>' + x[1] + '</div>'; }).join('') + '</div>') +
-      '<div class="mp-det">' + (Portal.facturasMonitor||[]).filter(f=>facturaDePedido(f,pd)).map(fichaFactura).join('') + (pd.tomadoPor ? '<div class="mp-nota">Pedido asistido por ' + pEsc(pd.tomadoPor.nombre || 'Farmers') + '</div>' : '') + '<table>' + items.map(function(it){
+      (Portal.facturasMonitor||[]).filter(f=>facturaDePedido(f,pd)).map(fichaFactura).join('') +
+      '<div class="mp-det">' + (pd.tomadoPor ? '<div class="mp-nota">Pedido asistido por ' + pEsc(pd.tomadoPor.nombre || 'Farmers') + '</div>' : '') + '<table>' + items.map(function(it){
         return '<tr><td>' + pEsc(it.ref) + '</td><td class="mp-d">' + pEsc(descLimpia({ r: it.ref, d: it.desc }) || it.desc || '') + '</td><td>' + vdNum(it.qty) + ' uds<br><span style="color:var(--muted)">' + simb + ' ' + ((parseFloat(it.qty) || 0) * (parseFloat(it.precioMostrado) || 0)).toFixed(2) + '</span></td></tr>';
       }).join('') + '</table>' + (pd.notas ? '<div class="mp-nota"><b>Notas:</b> ' + pEsc(pd.notas) + '</div>' : '') + '</div>' +
     '</div>';

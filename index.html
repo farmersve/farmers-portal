@@ -3401,7 +3401,7 @@ function pintarMisPedidos(abrirId){
     var items = pd.items || [];
     return '<div class="mp-item e-' + pEsc(pd.estado || 'pendiente') + (abiertos[pd._id] ? ' abierto' : '') + '" data-mp="' + pEsc(pd._id) + '">' +
       '<button type="button" class="mp-cab" aria-expanded="' + (abiertos[pd._id] ? 'true' : 'false') + '"><span class="pv-num">' + _pvNum(pd) + '</span>' + _pvEstadoBadge(pd.estado) +
-        '<span class="mp-fecha">' + _pvFecha(pd) + ' · ' + items.length + ' productos · ' + vdNum(pd.totalQty || 0) + ' uds</span><span class="mp-tot">' + simb + ' ' + Number(_pvTotal(pd) || 0).toFixed(2) + '</span></button>' +
+        '<span class="mp-fecha">' + _pvFecha(pd) + ' · ' + items.length + ' productos · ' + vdNum(pd.totalQty || 0) + ' uds</span></button>' +
       (pd.estado === 'rechazado'
         ? '<div class="mp-linea" style="padding:0 16px 14px;">' + pic('info', 16) + ' Este pedido no se procesó. Escríbenos si tienes dudas.</div>'
         : '<div class="mp-etapas">' + ETAPAS.map(function(x, i){ return '<div class="mp-et' + (i <= idx ? ' on' : '') + '"><i></i>' + x[1] + '</div>'; }).join('') + '</div>') +

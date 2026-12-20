@@ -486,6 +486,27 @@ input,select,textarea{font-family:inherit;font-size:16px}
 #revision-portal{margin:8px 0 14px}#revision-portal ul{padding-left:19px;margin:8px 0 12px}
 #revision-portal button{border:none;min-height:42px;border-radius:10px;color:white;background:#182e56;padding:8px 14px;font:inherit;font-weight:650}
 </style>
+<style>
+.fr-continuar{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;flex-shrink:0;width:100%;min-height:42px;padding:8px 12px;border:0;border-bottom:1px solid #dbe9e4;background:#f1f8f6;color:#14604e;line-height:1.35;font-family:inherit;font-size:13px;font-weight:550;cursor:pointer}
+.fr-continuar b{color:#174d8b;font-weight:650;margin-left:5px}.fr-continuar.fr-pausa{color:#824507;background:#fff5db}
+.form-card .fr-continuar{border-radius:10px;margin:12px 0}.fr-continuar svg{flex:none}
+#fr-panel{position:fixed;inset:0;margin:auto;padding:22px;border:1px solid var(--line);border-radius:22px;box-shadow:0 18px 60px #12244230;background:#fff;color:#1c2f46;max-height:88dvh;overflow:auto;width:min(420px,calc(100vw - 24px));font:400 15px/1.48 system-ui,sans-serif}
+#fr-panel::backdrop{background:#07172f80}
+#fr-panel header{display:flex;justify-content:space-between;align-items:start;gap:10px}
+#fr-panel h2{font-size:21px;line-height:1.15;letter-spacing:-.5px;margin:6px 0 2px;color:#132c51}
+#fr-panel small{display:block;font-size:13px;color:#516578;margin-top:16px}#fr-estado{color:#11614f!important;font-weight:650;margin-top:2px!important}
+#fr-panel p{margin:12px 0}#fr-panel p:empty{display:none}
+#fr-panel button,#fr-panel input{display:block;width:100%;min-height:45px;border:0;border-radius:11px;padding:10px 9px;font:600 15px/1.32 system-ui,sans-serif;margin-top:9px}
+#fr-panel button{cursor:pointer;background:#163d76;color:#fff}
+#fr-panel button:disabled{opacity:.62}
+#fr-panel #fr-cerrar{font-size:23px;font-weight:400;line-height:1;flex:none;width:44px;min-height:44px;margin:0}
+#fr-panel #fr-cerrar,#fr-panel #fr-copiar{background:#eef3fa;color:#17467d}
+#fr-panel code,#fr-panel input{border:1px solid #c8d6e4;font:550 clamp(13px,3.75vw,16px)/1.4 ui-monospace,monospace;letter-spacing:.04em;background:#f6f9fc;color:#112f5e;text-align:center}
+#fr-panel input{font-size:16px;text-transform:uppercase;letter-spacing:0}
+#fr-panel code{display:block;user-select:all;-webkit-user-select:all;border-radius:10px;padding:13px 4px}
+#fr-panel label{display:block;margin:18px 0 6px;font-size:14px;font-weight:600}
+#fr-msg{color:#8e4a11;font-size:14px}
+</style>
 
 </head>
 <body>
@@ -808,7 +829,10 @@ async function addDoc(ruta, pedido) {
   if (ruta.coleccion !== 'portal_pedidos') throw new Error('Operación no disponible.');
   intentoEnvio ||= crypto.randomUUID();
   continuidad.guardar();
-  const ref = await llamarPortal('crear', { intento: intentoEnvio, pedido });
+  const version=await continuidad.preparar();
+  let ref;
+  try{ref=await llamarPortal('crear', { intento: intentoEnvio, pedido, ...version });}
+  catch(e){continuidad.fallo(e);throw e}
   continuidad.confirmar(ref.id);
   intentoEnvio = null;
   return ref;
@@ -837,7 +861,7 @@ const Portal = {
 window._pPortal = Portal; // v.257: expuesto solo para diagnóstico por consola (F12) — no cambia ningún comportamiento
 
 // Continuidad del portal de clientes. Silenciosa mientras no haya diferencias.
-// La pestaña conserva la intención de compra. El servidor sigue autorizando cada acceso.
+// El servidor autoriza cada acceso antes de recuperar un borrador.
 const continuidad = (() => {
   const el = id => document.getElementById(id);
   const activo = id => el(id)?.classList.contains('active');
@@ -863,10 +887,282 @@ const continuidad = (() => {
     n.id='sesion-aviso';n.setAttribute('role','alert');
     n.textContent='Este navegador no pudo guardar el avance. Evita actualizar o cerrar esta pestaña mientras haces tu pedido.';
     const b=document.createElement('button');b.type='button';b.textContent='Entendido';
-    b.onclick=()=>n.remove();n.append(b);document.body.appendChild(n);
+    b.onclick=()=>n.remove();n.append(b);
+    if(Portal.tokenData?.avance589&&!activo('screen-catalog')){
+      n.style.position='static';
+      n.textContent='Este navegador limita el guardado local. Comprueba el guardado en Farmers antes de cerrar la pestaña.';
+      n.append(b);el('form-client-name').after(n);
+    }else document.body.appendChild(n);
   }
+  // Un único escritor por versión. La copia local se actualiza antes de iniciar la red.
+  let nube=null;
+  async function conectar(info, anterior){
+    const conCodigo=info.tipo==='codigo', espacio='farmers:avance:2:'+info.ambito;
+    const sesion=crypto.randomUUID();
+    let codigo='', local=true, original='', base='', vuelo='', enviado='', cambiosSinSubir=false;
+    let activo=true, ocupado=false, demora, guardando, conflicto=false, sinRed=false, leyendo=false, enviando=false;
+    let ultimo='', interactuo=false, detencion=false;
+    function obtener(k){
+      if(local)try{return localStorage.getItem(k)}catch{local=false}
+      try{return sessionStorage.getItem(k)}catch{return null}
+    }
+    function poner(k,v){
+      if(local)try{localStorage.setItem(k,v);return true}catch{local=false}
+      advertir();
+      try{sessionStorage.setItem(k,v);return true}catch{return false}
+    }
+    const kCodigo=espacio+':llave';
+    if(conCodigo){
+      codigo=obtener(kCodigo)||'';
+      if(!/^[0-9a-f]{20}$/.test(codigo)){
+        codigo=Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>n.toString(16).padStart(2,'0')).join('');
+        poner(kCodigo,codigo);
+      }
+    }
+    const kDatos=espacio+':'+codigo;
+    const contexto=()=>({ambito589:info.ambito,...(conCodigo?{codigo589:codigo}:{})});
+    const util=s=>s?.v===1&&s.form&&campos.every(k=>typeof s.form[k]==='string');
+    const parsear=json=>{try{return JSON.parse(json)}catch{return null}};
+    const registro=()=>parsear(obtener(kDatos));
+    const leer=(c=codigo)=>llamarPortal('avance589',{paso:'leer',...contexto(),...(conCodigo?{codigo589:c}:{})});
+    const rotulo=()=>conflicto?'Hay otra versión':sinRed?(local?'Pendiente · solo aquí':'Sin guardar'):leyendo?'Buscando tu avance…':cambiosSinSubir||ocupado?'Guardando…':base?'Guardado en Farmers':'Guardado automático';
+    const nodos=[];
+    for(const [id,antes] of [['form-client-name',false],['vd-bar',false],['cart-body',true]]){
+      const b=document.createElement('button');b.type='button';b.className='fr-continuar';
+      b.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 18a5 5 0 0 1-1-9.9 7 7 0 0 1 13.5 1.5A4.3 4.3 0 0 1 18 18"/><path d="m8 16 3 3 5-6"/></svg><span></span><b></b>';
+      b.onclick=()=>panel();nodos.push(b);
+      el(id)[antes?'before':'after'](b);
+    }
+    function indicador(){
+      if(!activo)return;
+      for(const b of nodos){
+        b.classList.toggle('fr-pausa',conflicto||sinRed);
+        b.querySelector('span').textContent=rotulo();
+        b.querySelector('b').textContent=conflicto?'Revisar ›':sinRed?'Reintentar ›':conCodigo&&!original?'Tengo un código ›':'Otro equipo ›';
+      }
+      if(el('fr-estado'))el('fr-estado').textContent=rotulo();
+    }
+    function diferente(){
+      if(!activo||conflicto)return;
+      conflicto=true;clearTimeout(demora);indicador();
+      if(original)poner(kDatos+':alternativa',original);
+      if(!document.hidden)panel();
+    }
+    // Un ajuste visual del navegador no puede desplazar las ediciones de otro equipo.
+    function soloPosicion(){
+      if(!ultimo||!original||ultimo===original)return false;
+      const compra=json=>{
+        const {lotes,y,cartY,pedY,marcaX,stockX,...datos}=parsear(json)||{};
+        return JSON.stringify(datos);
+      };
+      return compra(ultimo)===compra(original);
+    }
+    function persistir(inicial=false){
+      if(!activo||!original)return;
+      if(conflicto){poner(kDatos+':alternativa',original);return}
+      const previa=registro();
+      if(!inicial&&previa&&previa.sesion!==sesion&&previa.json!==original&&
+          (previa.base!==base||previa.pendiente)&&previa.json!==ultimo&&previa.vuelo!==base){
+        diferente();return;
+      }
+      poner(kDatos,JSON.stringify({sesion,base,vuelo,pendiente:cambiosSinSubir,posicion:cambiosSinSubir&&soloPosicion(),json:original}));
+    }
+    function programar(ms=360){
+      clearTimeout(demora);
+      if(activo&&!conflicto&&!detencion&&!enviando)demora=setTimeout(subir,ms);
+    }
+    function anotar(s,forzar=false){
+      if(!activo||enviando)return;
+      if(!forzar&&s.cart&&original){
+        const antes=parsear(original);
+        if(antes?.cart&&antes.buscar===s.buscar&&antes.lotes?.w===s.lotes?.w){
+          for(const k of ['y','lotes','marcaX','stockX'])s[k]=antes[k];
+        }
+      }
+      if(!forzar&&!interactuo){
+        const antes=parsear(original);
+        if(antes?.lotes?.w&&antes.lotes.w!==innerWidth)return;
+        if(!antes?.catalogo||!s.catalogo||antes.comprobante||s.comprobante||!['y','pedY','cartY','marcaX','stockX'].some(k=>Math.abs((s[k]||0)-(antes[k]||0))>3))return;
+        interactuo=true;
+      }
+      const valor=JSON.stringify(s);
+      if(valor===original)return;
+      original=valor;cambiosSinSubir=true;
+      persistir();indicador();programar();
+    }
+    function adoptar(r){
+      base=r.revision;original=ultimo=r.json||'';vuelo=enviado='';cambiosSinSubir=false;sinRed=false;
+    }
+    async function guardarCola(){
+      while(activo&&!conflicto&&!enviando&&cambiosSinSubir){
+        if(!vuelo){vuelo=crypto.randomUUID();enviado=original;persistir()}
+        if(conflicto)break;
+        const res=await llamarPortal('avance589',{...contexto(),paso:'guardar',nueva:vuelo,base,json:enviado});
+        if(!activo)return;
+        if(res.conflicto){diferente();return}
+        if(res.revision!==vuelo)throw Error();
+        ultimo=enviado;base=vuelo;vuelo=enviado='';cambiosSinSubir=original!==ultimo;sinRed=false;
+        persistir();
+      }
+    }
+    function subir(){
+      clearTimeout(demora);
+      if(guardando)return guardando;
+      if(!activo||conflicto||enviando||!cambiosSinSubir||detencion)return;
+      ocupado=true;indicador();
+      guardando=guardarCola().catch(e=>{
+        sinRed=true;
+        if(/permission-denied|invalid-argument|unauthenticated/.test(e?.code||''))detencion=true;
+        else programar(12000);
+      }).finally(()=>{guardando=null;ocupado=false;indicador()});
+      return guardando;
+    }
+    async function preparar(){
+      if(conflicto){panel();throw Error('revision')}
+      await subir();
+      if(conflicto||!activo||sinRed||cambiosSinSubir||!base)throw Error('revision');
+      enviando=true;return {...contexto(),revision589:base};
+    }
+    function terminar(id){
+      enviando=false;
+      if(!activo||base==='fin-'+id)return;
+      if(!conflicto&&base&&parsear(original)?.intento){
+        adoptar({revision:'fin-'+id,json:JSON.stringify({v:1,form:Portal.clienteForm,catalogo:true,comprobante:id})});
+        persistir();indicador();
+      }
+    }
+    async function verificar(){
+      if(!activo||conflicto||ocupado||leyendo||enviando)return;
+      if(cambiosSinSubir){await subir();return}
+      const anterior=base;
+      try{
+        const r=await leer();
+        if(!activo||base!==anterior||ocupado||enviando)return;
+        sinRed=false;
+        if(r.revision!==base){
+          if(!cambiosSinSubir&&r.json&&reabrir(r,codigo))return;
+          diferente();
+        }
+      }catch{sinRed=true}
+      indicador();
+    }
+    function reabrir(r,c){
+      if(!activo||!r.json||!util(parsear(r.json)))return false;
+      if(conCodigo&&!poner(kCodigo,c))return false;
+      if(!poner(espacio+':'+c,JSON.stringify({base:r.revision,json:r.json,pendiente:false})))return false;
+      activo=false;clearTimeout(demora);location.reload();return true;
+    }
+    function panel(){
+      if(!activo)return;
+      const previo=el('fr-panel');
+      if(previo){if(!conflicto||previo.dataset.conflicto)return;previo.remove()}
+      const d=document.createElement('dialog');d.id='fr-panel';d.setAttribute('aria-labelledby','fr-titulo');
+      if(conflicto)d.dataset.conflicto='si';
+      d.innerHTML='<header><div><small id="fr-estado"></small><h2 id="fr-titulo"></h2></div><button type="button" aria-label="Cerrar" id="fr-cerrar">×</button></header><div id="fr-contenido"></div><p role="status" id="fr-msg"></p>';
+      document.body.append(d);indicador();
+      const contenido=el('fr-contenido'),msg=el('fr-msg');
+      const linea=(t,tag='p')=>{const n=document.createElement(tag);n.textContent=t;contenido.append(n);return n};
+      function boton(t,id,accion){
+        const b=linea(t,'button');b.id=id;b.type='button';
+        b.onclick=async()=>{b.disabled=true;msg.textContent='';try{await accion()}catch{msg.textContent='No se pudo conectar con Farmers. Intenta de nuevo.'}finally{b.disabled=false}};
+      }
+      el('fr-cerrar').onclick=()=>d.close();d.onclose=()=>d.remove();
+      el('fr-titulo').textContent=conflicto?'El pedido cambió en otro equipo':'Continuar en otro equipo';
+      if(conflicto){
+        linea('Pausamos el guardado y el envío para proteger ambas versiones. Puedes cerrar este aviso para revisar tu copia.');
+        if(local)linea('Al retomar la versión de Farmers, tu copia queda en este navegador como respaldo.');
+        boton('Retomar versión de Farmers','fr-retomar',async()=>{
+          const r=await leer();
+          if(!reabrir(r,codigo))msg.textContent='No se pudo retomar el pedido. Conserva esta pestaña abierta.';
+        });
+      }else{
+        if(sinRed||cambiosSinSubir){
+          linea('Antes de cambiar de equipo, espera a ver «Guardado en Farmers».');
+          boton('Comprobar guardado','fr-reintentar',async()=>{
+            detencion=false;await verificar();if(!sinRed&&!conflicto&&!cambiosSinSubir)d.close();
+            else msg.textContent='Aún no está guardado en Farmers. Verifica tu conexión y el acceso al portal.';
+          });
+        }
+        if(conCodigo){
+          if(original){
+            linea('En el otro equipo, abre el mismo enlace y toca «Tengo un código». Este código es privado. No lo compartas con otras personas.');
+            linea(codigo.toUpperCase().match(/.{4}/g).join(' '),'code').id='fr-codigo';
+            boton('Copiar código privado','fr-copiar',async()=>{
+              try{await navigator.clipboard.writeText(codigo.toUpperCase());msg.textContent='Código copiado.'}
+              catch{msg.textContent='Selecciona el código para copiarlo.'}
+            });
+          }
+          const label=linea('¿Ya tienes un código de otro equipo?','label');label.htmlFor='fr-importar';
+          const input=linea('','input');input.id='fr-importar';input.placeholder='XXXX XXXX XXXX XXXX XXXX';
+          input.maxLength=36;input.autocomplete='off';input.spellcheck=false;
+          boton('Recuperar mi pedido','fr-buscar',async()=>{
+            const c=input.value.replace(/[\s-]/g,'').toLowerCase();
+            if(!/^[a-f0-9]{20}$/.test(c)){msg.textContent='Verifica los 5 grupos del código.';return}
+            if(cambiosSinSubir||ocupado){await subir();if(cambiosSinSubir||conflicto){msg.textContent='Espera a que se guarde el avance de este equipo.';return}}
+            const r=await leer(c);
+            if(!r.json){msg.textContent='No encontramos ese borrador para este enlace. Revisa el código.';return}
+            if(original&&c!==codigo&&!confirm('Cambiarás de borrador. Guarda tu código actual para volver a este pedido.'))return;
+            if(!reabrir(r,c))msg.textContent='Este navegador no pudo guardar el código. Revisa el almacenamiento.';
+          });
+        }else linea(info.tipo==='privado'&&!Portal._esMaster?'Abre tu mismo enlace de Farmers y verifica el mismo celular si se te solicita. Tu avance aparecerá automáticamente.':'Abre el mismo enlace con tu cuenta autorizada.');
+        const copia=parsear(obtener(kDatos+':alternativa'));
+        if(util(copia)){
+          const detalle=linea('','details');
+          const h=document.createElement('summary');h.textContent='Consultar mi copia anterior en este equipo';detalle.append(h);
+          const p=document.createElement('p');
+          p.textContent=[copia.form.nombre,...lista(copia.items).filter(Array.isArray).map(x=>x[0]+' × '+x[1]),texto(copia.notas)].filter(Boolean).join(' · ');
+          detalle.append(p);
+        }
+        linea('El borrador no aparta mercancía. Al volver, revisaremos los precios y la disponibilidad.','small');
+      }
+      d.showModal();
+    }
+    const previa=registro();
+    if(!local)advertir();
+    if(util(parsear(previa?.json))){
+      original=ultimo=previa.json;base=previa.base||'';cambiosSinSubir=!!previa.pendiente;
+    }
+    leyendo=true;indicador();
+    let reloj;
+    try{
+      const r=await Promise.race([leer(),new Promise((_,error)=>{reloj=setTimeout(()=>error(Error()),8000)})]);
+      if(r.json&&!util(parsear(r.json)))throw Error();
+      if(!cambiosSinSubir){
+        if(r.json){adoptar(r);persistir(true)}
+        else if(base)diferente();
+      }else if(r.revision&&r.revision===previa?.vuelo){
+        base=r.revision;ultimo=r.json;cambiosSinSubir=original!==r.json;persistir();
+      }else if(r.revision!==base){
+        if(previa?.posicion&&r.json||r.json===original||parsear(r.json)?.comprobante&&parsear(original)?.intento&&
+            parsear(r.json).comprobante===(await huella(Portal.token+':'+parsear(original).intento)).slice(0,32)){
+          adoptar(r);persistir(true);
+        }else diferente();
+      }
+    }catch{sinRed=true}finally{leyendo=false;clearTimeout(reloj)}
+    if(!original&&anterior)anotar(anterior,true);
+    if(cambiosSinSubir)programar();
+    indicador();
+    const tocar=e=>{if(activo&&e.isTrusted&&!e.target?.closest?.('#fr-panel,.fr-continuar'))interactuo=true};
+    const eventos=['pointerdown','keydown','input','change','wheel','touchstart','click'];
+    for(const ev of eventos)document.addEventListener(ev,tocar,true);
+    const volver=()=>{if(!document.hidden)verificar()};
+    const salir=()=>{if(activo){guardar();subir()}};
+    const visibilidad=()=>document.hidden?salir():volver();
+    window.addEventListener('online',volver);
+    window.addEventListener('pagehide',salir);
+    document.addEventListener('visibilitychange',visibilidad);
+    return {s:parsear(original),anotar,preparar,terminar,
+      fallo:e=>{enviando=false;if(/aborted/.test(e?.code||''))diferente()},
+      revisar:()=>{if(conflicto){panel();return false}return true},
+      parar:()=>{activo=false;clearTimeout(demora);for(const b of nodos)b.remove();el('fr-panel')?.remove();
+        for(const ev of eventos)document.removeEventListener(ev,tocar,true);
+        window.removeEventListener('online',volver);window.removeEventListener('pagehide',salir);
+        document.removeEventListener('visibilitychange',visibilidad)}};
+  }
+
   function escribir(s){
     if(!disponible())return;
+    if(nube){nube.anotar({v:1,...s});return}
     try{sessionStorage.setItem(clave,JSON.stringify({v:1,...s}));}
     catch{
       // Evita recuperar en la próxima recarga un carrito que ya se envió o eliminó.
@@ -878,6 +1174,39 @@ const continuidad = (() => {
     const pp=PM.puntos.length===1?[[String(PM.puntos[0].id),i.qty]]:Object.entries(i.porPunto||{});
     return [i.producto.r,i.qty,i.precio,pp,String(i.producto.b||''),Math.max(0,i.qty-disponibleProducto(i.producto.r))];
   }
+  // Mantener la referencia visible cuando cambia la cantidad de columnas.
+  function ancla(){
+    const grid=el('products-grid'), limite=document.querySelector('#screen-catalog .search-bar').getBoundingClientRect().bottom;
+    const datos={n:grid.childElementCount,w:innerWidth};
+    if(window.scrollY<100||grid.getBoundingClientRect().top>limite+12)return datos;
+    // Búsqueda binaria por filas. Evita recorrer todo el catálogo al mover el teléfono.
+    const filas=grid.children;
+    let a=0,b=filas.length;
+    while(a<b){
+      const i=(a+b)>>1;
+      if(filas[i].getBoundingClientRect().bottom<limite+38)a=i+1;else b=i;
+    }
+    const f=filas[a];
+    if(f?.dataset.cardRef){
+      const rect=f.getBoundingClientRect();
+      datos.ref=f.dataset.cardRef;datos.fraccion=Math.max(0,(limite-rect.top)/Math.max(1,rect.height));
+    }
+    return datos;
+  }
+  function altura(s){
+    let y=Number(s.y)||0;
+    if(s.lotes?.ref&&s.lotes.w!==innerWidth){
+      const card=[...el('products-grid').children].find(e=>e.dataset.cardRef===s.lotes.ref);
+      if(card){
+        const rect=card.getBoundingClientRect();
+        const barra=document.querySelector('#screen-catalog .search-bar');
+        const superior=document.querySelector('#screen-catalog .tb').offsetHeight+barra.offsetHeight;
+        y=window.scrollY+rect.top-superior+rect.height*Math.min(.75,Number(s.lotes.fraccion)||0);
+      }
+    }
+    return y;
+  }
+
   function guardar(){
     if(!disponible()||pausa||!modo)return;
     try{
@@ -895,7 +1224,7 @@ const continuidad = (() => {
       escribir({...base, items, intento:intentoEnvio, notas:Portal.notas||'', moneda:Portal.tokenData.configVista?.moneda||'USD',
         puntos:puntos(), sel:pmSel().map(p=>String(p.id)), cambios, seleccion:[...seleccion],
         marca:Portal.filtroMarca, cat:Portal.filtroCat, todas:Portal._catsAll, stock:Portal.filtroStock, buscar:el('search-input').value,
-        y:Math.round(window.scrollY), lotes:el('products-grid').childElementCount,
+        y:Math.round(window.scrollY), lotes:ancla(),
         marcaX:el('filter-pills').scrollLeft, stockX:el('stock-filters').scrollLeft,
         cart, cartY:el('cart-body').scrollTop, edit:fila?[fila.dataset.ci,fila.dataset.pp||'',editar.value]:null,
         ped, pedY:ubicacion?.pedY||el('ped-body').scrollTop, abiertos:ped?(ubicacion?.abiertos||[...el('ped-body').querySelectorAll('.mp-item.abierto')].map(e=>e.dataset.mp)):[],
@@ -906,6 +1235,7 @@ const continuidad = (() => {
     }catch{advertir()}
   }
   function registrar(e){
+    if(e.target?.closest?.('#fr-panel,.fr-continuar'))return;
     if(!disponible()||pausa)return;
     if(e.type==='keyup'&&e.key!=='Escape')return;
     if(modo==='catalogo'&&e.target instanceof Element){
@@ -929,6 +1259,7 @@ const continuidad = (() => {
   },true);
 
   async function entrar(data){
+    nube?.parar();nube=null;
     if(Portal.vendedor || !data.autorizado || data.activo===false)return;
     if(clave){
       // Revalidación adicional por SMS. Lee solo el avance de la identidad autorizada.
@@ -938,7 +1269,8 @@ const continuidad = (() => {
       !!data.esPropietario, _auth.currentUser?.uid||''];
     try{
       clave='farmers:portal:1:'+await huella(JSON.stringify(quien));
-      const raw=sessionStorage.getItem(clave);
+      let raw=null;
+      try{raw=sessionStorage.getItem(clave)}catch{if(!data.avance589)advertir()}
       if(raw){
         try{
           const s=JSON.parse(raw);
@@ -946,6 +1278,11 @@ const continuidad = (() => {
         }catch{}
       }
       if('scrollRestoration' in history)history.scrollRestoration='manual';
+      if(data.avance589?.ambito){
+        nube=await conectar(data.avance589,inicio);
+        inicio=nube.s;
+        if(raw)try{sessionStorage.removeItem(clave)}catch{}
+      }
     }catch{advertir()}
     modo='datos';
     if(!inicio)return;
@@ -973,6 +1310,7 @@ const continuidad = (() => {
     panel.append(h,ul,b);el('cart-body').prepend(panel);el('cart-body').scrollTop=0;
   }
   function revisar(){
+    if(nube&&!nube.revisar())return false;
     if(!cambios.length)return true;
     abrirCarrito();avisos();el('revision-portal')?.scrollIntoView({block:'nearest'});return false;
   }
@@ -1053,7 +1391,7 @@ const continuidad = (() => {
   }
   function restaurarPosicion(s){
     if(!s)return;
-    window.scrollTo(0,Number(s.y)||0);
+    window.scrollTo(0,altura(s));
     el('filter-pills').scrollLeft=Number(s.marcaX)||0;
     el('stock-filters').scrollLeft=Number(s.stockX)||0;
     if(s.cart&&!cambios.length)el('cart-body').scrollTop=Number(s.cartY)||0;
@@ -1072,6 +1410,7 @@ const continuidad = (() => {
     restaurarPosicion(s);ubicacion=null;guardar();
   }
   function catalogo(){
+    if(nube&&el('sesion-aviso'))el('vd-bar').after(el('sesion-aviso'));
     if(!disponible())return;
     modo='catalogo';
     const s=inicio||{};
@@ -1095,6 +1434,7 @@ const continuidad = (() => {
     pausa=false;guardar();
   }
   function confirmar(id){
+    nube?.terminar(id);
     if(!disponible())return;
     comprobante=id;intentoEnvio=null;modo='catalogo';pausa=false;
     cambios=[];seleccion.clear();ubicacion=null;
@@ -1135,10 +1475,10 @@ const continuidad = (() => {
     if(el('pm-ig')&&/^\d{0,10}$/.test(s.igual))el('pm-ig').value=s.igual;
     ov.querySelector('.pm-lst').scrollTop=Number(s.y)||0;resumen();
   }
-  function cerrar(){if(clave)try{sessionStorage.removeItem(clave)}catch{}clave='';modo=''}
+  function cerrar(){nube?.parar();nube=null;if(clave)try{sessionStorage.removeItem(clave)}catch{}clave='';modo=''}
   return {entrar,reanudar,guardar,cargandoCatalogo,detener,recuperar,catalogo,historial,entrada,avisos,revisar,confirmar,nuevo,enviado,cerrar,
-    reponerReparto,
-    lotes:()=>Math.min(Portal.productos.length,Math.max(36,Number(inicio?.lotes)||0)),
+    reponerReparto, preparar:()=>nube?.preparar()||{}, fallo:e=>nube?.fallo(e),
+    lotes:()=>Math.min(Portal.productos.length,Math.max(36,Number(inicio?.lotes?.n??inicio?.lotes)||0)),
     verificando:()=>!!(inicio?.comprobante||inicio?.intento),
     conPedido:()=>!!(inicio?.items?.length||inicio?.recompra||inicio?.reparto),
     pendiente:()=>cargando, vincular:fn=>{rc=fn;cargando=null;guardar()},
@@ -1335,7 +1675,7 @@ document.getElementById('form-submit').addEventListener('click', async () => {
   Portal.clienteForm = { nombre, razon, rif, telefono: tel };
   continuidad.cargandoCatalogo();
   if (Portal.vendedor) { try { localStorage.setItem('farmers_vd_form_' + Portal.token, JSON.stringify(Portal.clienteForm)); } catch(e){} } // v2026.10.23
-  else { try { localStorage.setItem('farmers_cli_form_' + Portal.token, JSON.stringify(Portal.clienteForm)); } catch(e){} } // v2026.11.18: datos recordados en este equipo
+  else { try { localStorage.setItem('farmers_cli_form_' + (Portal.tokenData.avance589?.ambito||Portal.token), JSON.stringify(Portal.clienteForm)); } catch(e){} } // v2026.11.18: datos recordados en este equipo
 
   // Ocultar botón y mostrar barra de progreso
   const btn = document.getElementById('form-submit');
@@ -3017,7 +3357,8 @@ async function enviarPedido() {
     pintarComprobante(Portal.pedidoEmitido);
   } catch (e) {
     console.error(e);
-    alert('Error al enviar el pedido. Por favor verifica tu conexión e intenta de nuevo.');
+    if(e.message==='revision')avisar('No pudimos verificar la última versión. Revisa el guardado antes de enviar.','warn');
+    else if(!/aborted/.test(e?.code||''))alert('Error al enviar el pedido. Por favor verifica tu conexión e intenta de nuevo.');
     btn.disabled = false;
     btn.innerHTML = ENVIAR_HTML;
   }
@@ -3241,7 +3582,7 @@ function entrarAlPortal(data){
   if (Portal.vendedor) vdPrefill(data); // v2026.10.23
   else { // v2026.11.18: el cliente que vuelve encuentra sus datos listos
     try {
-      const f = JSON.parse(localStorage.getItem('farmers_cli_form_' + Portal.token) || 'null');
+      const f = JSON.parse(localStorage.getItem('farmers_cli_form_' + (data.avance589?.ambito||Portal.token)) || 'null');
       if (f) {
         if (f.nombre) document.getElementById('cli-nombre').value = f.nombre;
         if (f.telefono) document.getElementById('cli-telefono').value = f.telefono;

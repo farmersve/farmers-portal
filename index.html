@@ -824,6 +824,123 @@ async function setDoc(ruta) {
   if (ruta.coleccion === 'portal_pedidos') return llamarPortal('avisado', { id: ruta.id });
   throw new Error('Operación no disponible.');
 }
+// Actividad voluntaria. La compra nunca espera una llamada de medición.
+const actividad612=(()=>{
+  let visita=null,displays=[],reloj=null,estado='preguntar',token=null;
+  const seguro=fn=>(...args)=>{try{return fn(...args)}catch{}};
+  const vigente=v=>v&&v.token===Portal.token&&!Portal.vendedor&&!Portal.tokenData?.esPropietario;
+  const poner=(k,r='',n=0)=>{
+    const v=visita;if(!vigente(v)||v.fin||v.seq+v.cola.length>=1800)return;
+    v.cola.push([Math.floor((performance.now()-v.inicio)/1000),k,r,n]);
+    if(k==='done')v.fin=true;
+    clearTimeout(v.timer);v.timer=setTimeout(()=>enviar(v),k==='view'?1500:450);
+  };
+  async function enviar(v){
+    if(!vigente(v)||v.ocupada||!v.cola.length)return;
+    v.ocupada=true;
+    try{
+      const lote=v.cola.slice(0,60);
+      const ack=await llamarPortal('medir612',{sid:v.id,acepto:true,desde:v.seq,lote,device:v.device});
+      if(ack.n!==v.seq+lote.length)throw Error();
+      v.cola.splice(0,lote.length);v.seq=ack.n;v.fallos=0;
+    }catch{v.fallos++}
+    finally{
+      v.ocupada=false;
+      if(v.cola.length&&v.fallos<5&&vigente(v)){
+        clearTimeout(v.timer);v.timer=setTimeout(()=>enviar(v),v.fallos?2000*2**v.fallos:250);
+      }
+    }
+  }
+  const carrito=seguro(motivo=>{
+    const v=visita;if(!vigente(v)||v.fin)return;
+    const actual=new Map(Object.entries(Portal.carrito).map(([r,i])=>[r,i.qty]));
+    for(const r of new Set([...actual.keys(),...v.previo.keys()])){
+      const a=v.previo.get(r)||0,b=actual.get(r)||0;
+      if(a===b)continue;
+      poner(motivo||(b===0?'remove':b<a?'down':!a&&v.quitadas.has(r)?'again':'add'),r,b);
+      if(!b)v.quitadas.add(r);
+    }
+    v.previo=actual;
+  });
+  function tiempo(v){
+    if(v.foco&&v.ms>=1000){
+      const s=Math.min(30,Math.floor(v.ms/1000));poner('view',v.foco,s);v.ms-=s*1000;
+    }
+  }
+  const medir=seguro((e)=>{
+    const v=visita;if(!vigente(v)||v.fin)return;
+    const ahora=performance.now(),dt=ahora-v.paso;v.paso=ahora;
+    if(v.foco&&dt<1800)v.ms+=Math.max(0,Math.min(dt,v.accion+30000-ahora+dt));
+    if(e&&['pointerover','pointerdown','focusin','keydown','pointermove'].includes(e.type)){
+      const card=e.target.closest?.('[data-card-ref]');
+      v.card=card;v.accion=ahora;if(e.type==='focusin'||e.type==='pointerdown')v.elegida=card;
+    }
+    if(e&&['focusout','blur','pagehide','visibilitychange','scroll'].includes(e.type))v.elegida=null;
+    if(e&&['pointerout','focusout','scroll','blur','pagehide','visibilitychange'].includes(e.type))v.card=null;
+    let r='';
+    if(document.visibilityState==='visible'&&document.hasFocus()&&ahora-v.accion<30000&&!['blur','pagehide'].includes(e?.type)){
+      if(document.querySelector('#img-lightbox.active'))r=document.getElementById('img-lightbox-ref').textContent;
+      else if((v.card||v.elegida)?.isConnected){
+        const card=v.card||v.elegida,rect=card.getBoundingClientRect();
+        if(rect.height&&rect.bottom>0&&rect.top<innerHeight&&!document.querySelector('#cart-modal.active,.modal.active'))r=card.dataset.cardRef;
+      }
+    }
+    if(r!==v.foco||v.ms>=15000||e?.type==='pagehide')tiempo(v);
+    if(r!==v.foco){v.ms=0;v.foco=r}
+    if(document.hidden||e?.type==='pagehide')enviar(v);
+  });
+  const eventos=['pointerover','pointerdown','pointerout','focusin','focusout','keydown','scroll','visibilitychange'];
+  function escuchar(on){
+    const metodo=on?'addEventListener':'removeEventListener';
+    for(const k of eventos)document[metodo](k,medir,{passive:true,capture:true});
+    for(const k of ['blur','pagehide'])window[metodo](k,medir);
+    clearInterval(reloj);if(on)reloj=setInterval(medir,750);
+  }
+  const iniciar=seguro(()=>{
+    if(estado!=='si'||token!==Portal.token||Portal.vendedor||Portal.tokenData.esPropietario)return;
+    const inicio=performance.now();
+    visita={token,id:crypto.randomUUID(),device:innerWidth<600?'Móvil':innerWidth<1000?'Tableta':'Computadora',
+      inicio,paso:inicio,accion:inicio,seq:0,fallos:0,cola:[],previo:new Map(),quitadas:new Set(),ms:0,foco:''};
+    poner('open');carrito('restore');escuchar(true);enviar(visita);
+  });
+  function apagar(){
+    if(visita){clearTimeout(visita.timer);visita.token=null;visita.cola=[]}
+    visita=null;escuchar(false);
+  }
+  function pintar(){
+    for(const el of displays){
+      el.replaceChildren();el.hidden=estado==='no';
+      if(el.hidden)continue;
+      const activo=estado==='si';
+      const p=document.createElement('span');
+      p.textContent=activo?'Medición de esta visita activa.':'¿Permites que la Dirección de Farmers consulte esta visita durante 30 días para mejorar la atención? Incluye cuenta, hora, tipo de pantalla, tiempo por producto, carrito y envío. Es opcional y puedes detenerlo.';
+      p.style.cssText=activo?'margin-right:8px':'display:block;margin-bottom:6px';el.append(p);
+      for(const [titulo,valor] of activo?[['Detener medición','no']]:[['Permitir','si'],['No participar','no']]){
+        const b=document.createElement('button');b.type='button';b.textContent=titulo;
+        b.style.cssText='margin:3px;background:white;color:#173460;border:1px solid #9bafca;border-radius:8px;padding:8px 12px;font:inherit;font-weight:600';
+        b.onclick=seguro(()=>{estado=valor;if(valor==='si')iniciar();else apagar();pintar()});el.append(b);
+      }
+    }
+  }
+  const entrar=seguro(data=>{
+    apagar();displays.forEach(x=>x.remove());displays=[];
+    if(Portal.vendedor||data.esPropietario||!data.autorizado)return;
+    token=Portal.token;estado='preguntar';
+    for(const id of ['form-submit','vd-bar']){
+      const bar=document.createElement('div');bar.className='privacidad612';
+      bar.style.cssText='padding:10px 14px;background:#eff5fc;color:#304661;font:13px/1.45 system-ui;border-radius:10px;margin:8px auto;max-width:900px;text-align:center';
+      document.getElementById(id)?.after(bar);displays.push(bar);
+    }
+    pintar();
+  });
+  const evento=seguro((k,id)=>{
+    if(!vigente(visita))return;
+    medir();tiempo(visita);poner(k,id);enviar(visita);
+    if(k==='done')escuchar(false);
+  });
+  return {entrar,carrito,evento,iniciar};
+})();
+
 let intentoEnvio = null;
 async function addDoc(ruta, pedido) {
   if (ruta.coleccion !== 'portal_pedidos') throw new Error('Operación no disponible.');
@@ -831,8 +948,10 @@ async function addDoc(ruta, pedido) {
   continuidad.guardar();
   const version=await continuidad.preparar();
   let ref;
+  actividad612.evento('submit');
   try{ref=await llamarPortal('crear', { intento: intentoEnvio, pedido, ...version });}
-  catch(e){continuidad.fallo(e);throw e}
+  catch(e){actividad612.evento('fail');continuidad.fallo(e);throw e}
+  actividad612.evento('done',ref.id);
   continuidad.confirmar(ref.id);
   intentoEnvio = null;
   return ref;
@@ -1375,7 +1494,7 @@ const continuidad = (() => {
     for(const p of pills)p.classList.toggle('active',p.dataset.stock===Portal.filtroStock);
     for(const p of el('filter-pills').querySelectorAll('[data-filter]'))p.classList.toggle('active',p.dataset.filter===Portal.filtroMarca);
     if(!vigentes){s.reparto=null;s.recompra=null}
-    actualizarCarritoUI();
+    actualizarCarritoUI('restore');
   }
   function entrada(r,input){
     if(input&&seleccion.has(r)&&!pmMulti())input.value=seleccion.get(r);
@@ -2395,7 +2514,7 @@ async function refrescarSnapshot(motivo) {
         alert('Disponibilidad actualizada\n\n' + enCarrito.join(', ') +
               (enCarrito.length === 1 ? ' ya no está disponible' : ' ya no están disponibles') +
               '.\n\nOtro cliente reservó esa mercancía. Se retiró de tu carrito.');
-        actualizarCarritoUI();
+        actualizarCarritoUI('stock');
       }
       try { renderProductos(); } catch(e){}
       console.log('[PORTAL] Snapshot refrescado (' + (motivo||'auto') + ') — ' + desaparecidas.length + ' ref(s) sin disponibilidad');
@@ -3111,7 +3230,8 @@ document.getElementById('img-lightbox').addEventListener('click', (e) => {
 });
 
 // ═══ Actualizar UI carrito ═══
-function actualizarCarritoUI() {
+function actualizarCarritoUI(motivo612) {
+  actividad612.carrito(motivo612);
   try { pmPintarBarra(); } catch(e) {}
   continuidad.guardar();
   const items = Object.values(Portal.carrito);
@@ -3296,7 +3416,7 @@ async function enviarPedido() {
           if (c.disponible > 0) { Portal.carrito[c.ref].qty = c.disponible; pmAjustarReparto(Portal.carrito[c.ref]); }
           else delete Portal.carrito[c.ref];
         });
-        actualizarCarritoUI();
+        actualizarCarritoUI('stock');
 
         if (!Object.keys(Portal.carrito).length) {
           alert('El carrito quedó vacío: ninguna de esas referencias tiene stock disponible.');
@@ -3373,7 +3493,7 @@ document.getElementById('btn-new-order').addEventListener('click', () => {
   Portal.notas = '';
   continuidad.nuevo();
   try { document.getElementById('vd-wa-box').innerHTML = ''; } catch(e){}
-  actualizarCarritoUI();
+  actividad612.iniciar();actualizarCarritoUI();
   renderProductos();
   showScreen('screen-catalog');
   continuidad.guardar();
@@ -3573,6 +3693,7 @@ function candadoEstado(data){
   return data.autorizado ? 'entrar' : 'otp';
 }
 function entrarAlPortal(data){
+  actividad612.entrar(data);
   if (data.clienteNombre) {
     document.getElementById('form-welcome-title').textContent = 'Bienvenido';
     document.getElementById('form-client-name').textContent = data.clienteNombre;

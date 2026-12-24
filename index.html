@@ -132,6 +132,17 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .au-msg.ok{background:var(--ok-bg);color:var(--ok)}
 .au-msg.bad{background:var(--bad-bg);color:var(--bad)}
 .au-msg .ic{margin-top:1px}
+#screen-candado [hidden]{display:none!important}
+#screen-candado .au-main,#screen-candado .au-card,#cd-tel{min-width:0}
+#screen-candado .au-card{overflow-wrap:anywhere}
+#screen-candado .au-btn{min-height:50px;height:auto;padding:12px}
+#screen-candado .au-link{min-height:44px;margin-top:4px;text-align:left}
+#screen-candado .au-link:disabled{cursor:default;color:var(--muted);text-decoration:none}
+#cd-espera{font-size:.87rem;font-variant-numeric:tabular-nums;font-weight:600;color:var(--brand);background:var(--brand-soft);padding:10px 12px;border-radius:10px;margin:10px 0 0}
+#cd-opciones{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;column-gap:12px}
+#screen-candado .au-sep{margin-top:18px}
+#screen-candado .au-hint{font-size:.83rem}
+#cd-wa{line-height:1.45}
 .au-sep{height:1px;background:var(--line2);margin:22px 0 4px}
 .error-desc{font-size:.95rem;color:var(--muted);line-height:1.6;margin:10px 0 0}
 .au-contacto{display:grid;gap:8px;margin-top:20px}
@@ -548,10 +559,10 @@ input,select,textarea{font-family:inherit;font-size:16px}
   <aside class="au-brand">
     <span class="au-logo-slot"></span>
     <h1 class="au-h">Tu lista de precios, protegida</h1>
-    <p class="au-p">Solo tu teléfono registrado puede abrir este catálogo. La verificación se hace una sola vez en cada equipo.</p>
+    <p class="au-p">Usa el celular registrado para acceder a tu catálogo. El código es personal y Farmers nunca te lo pedirá por WhatsApp.</p>
     <ul class="au-feat">
       <li><span class="au-fi"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2"></path></svg></span><div><b>Código por SMS</b><span>Te enviamos 6 dígitos al teléfono que tenemos registrado.</span></div></li>
-      <li><span class="au-fi"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span><div><b>Equipo recordado</b><span>La próxima vez entras directo desde este mismo equipo.</span></div></li>
+      <li><span class="au-fi"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span><div><b>Equipo recordado</b><span>Mientras tu sesión esté activa podrás entrar directamente desde este equipo.</span></div></li>
     </ul>
     <div class="au-foot">Farmers C.A. · Porlamar, Nueva Esparta</div>
   </aside>
@@ -559,26 +570,33 @@ input,select,textarea{font-family:inherit;font-size:16px}
     <div class="au-card">
       <div class="au-ic-top"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"></path></svg></div>
       <p class="au-kick">Acceso protegido</p>
-      <h2 class="au-title">Confirma tu teléfono</h2>
+      <h2 class="au-title" id="cd-titulo">Confirma tu celular</h2>
       <div id="cd-sub" class="au-sub">Para proteger tu lista de precios, confirma el teléfono registrado.</div>
       <div id="cd-paso1">
         <label class="au-lbl" for="cd-tel">Teléfono registrado</label>
         <div class="au-tel">
           <div class="au-pref">+58</div>
-          <input id="cd-tel" class="au-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="412-1234567">
+          <input id="cd-tel" class="au-input" type="tel" inputmode="tel" autocomplete="tel-national" enterkeyhint="send" aria-describedby="cd-ayuda cd-msg cd-espera" placeholder="412 123 4567" maxlength="32">
         </div>
-        <div class="au-hint">Escribe tu número de siempre, con o sin el 0 inicial.</div>
+        <div class="au-hint" id="cd-ayuda">Escribe tu celular con o sin el cero inicial. Ya incluimos el +58.</div>
         <button id="cd-btn-enviar" class="au-btn"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2"></path></svg> Enviarme el código por SMS</button>
       </div>
-      <div id="cd-paso2" style="display:none;">
+      <div id="cd-paso2" hidden>
+        <div id="cd-grupo-codigo">
         <label class="au-lbl" for="cd-codigo">Código recibido (6 dígitos)</label>
-        <input id="cd-codigo" class="au-input" type="tel" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
-        <button id="cd-btn-verificar" class="au-btn ok"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg> Verificar y entrar</button>
-        <button id="cd-btn-reenviar" class="au-link"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"></path></svg> Reenviar código</button>
+        <input id="cd-codigo" class="au-input" type="tel" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" enterkeyhint="go" aria-describedby="cd-msg">
+        </div>
+        <button id="cd-btn-verificar" class="au-btn ok"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg> <span id="cd-texto-verificar">Verificar y entrar</span></button>
+        <div id="cd-opciones">
+        <button id="cd-btn-reenviar" class="au-link"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"></path></svg> Reenviar SMS</button>
+        <button id="cd-cambiar" type="button" class="au-link">Cambiar número</button>
+        </div>
       </div>
-      <div id="cd-msg" class="au-msg"></div>
+      <div id="cd-espera" hidden role="timer" aria-live="off"></div>
+      <div id="cd-msg" class="au-msg" role="status" aria-live="polite" aria-atomic="true"></div>
       <div class="au-sep"></div>
-      <a id="cd-wa" class="au-link" target="_blank" rel="noopener"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-6A8 8 0 1 1 21 12z"></path></svg> ¿Problemas para entrar? Escríbenos por WhatsApp</a>
+      <a id="cd-wa" class="au-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-6A8 8 0 1 1 21 12z"></path></svg> Pedir ayuda por WhatsApp</a>
+      <div class="au-hint">Nunca compartas tu código de acceso.</div>
       <div id="candado-recaptcha"></div>
     </div>
   </main>
@@ -2478,8 +2496,13 @@ function mostrarCatalogo() {
 // Ahora se revisa cada 90 segundos y el catálogo se ajusta solo.
 // ══════════════════════════════════════════════════════════════════════════
 async function refrescarSnapshot(motivo) {
+  const sesion=Portal.tokenData;
+  const permitido=()=>sesion?.autorizado===true && sesion===Portal.tokenData &&
+    !document.getElementById('screen-candado').classList.contains('active');
+  if(!permitido())return false;
   try {
     const snapDoc = await getDoc(doc(db, 'data', 'portal_snapshot'));
+    if(!permitido())return false;
     if (!snapDoc.exists() || !snapDoc.data().v) return false;
     const nuevo = JSON.parse(snapDoc.data().v);
 
@@ -3669,24 +3692,15 @@ window.addEventListener('unhandledrejection', function(ev) {
 });
 
 // ═══ Inicio ═══
-/* ═══ PORTAL CANDADO v2026.10.02 ═══════════════════════════════════════════
-   Verificación de identidad por teléfono registrado + código SMS (OTP).
-   - El teléfono del cliente NUNCA viaja legible: el token solo trae su
-     huella SHA-256 (telHash) y una pista (telHint = últimos 2 dígitos).
-   - Dispositivo recordado: verificación una sola vez por aparato
-     (marcador local atado al telHash; si Farmers cambia el teléfono,
-     el candado se re-arma solo).
-   - 3 intentos de número fallidos → espera de 5 minutos.
-   - Modo por token: candado='estricto' exige teléfono registrado;
-     ausente o 'suave' deja pasar a clientes sin teléfono (transición).  */
+// Verificación telefónica. La decisión de acceso siempre viene del servidor.
 const CANDADO_WA = '584120445797';
 function _cdNorm(t){
-  var d = String(t||'').replace(/\D/g,'');
-  if (!d) return '';
-  if (d.slice(0,2) === '58') { /* ya internacional */ }
-  else if (d.charAt(0) === '0') d = '58' + d.slice(1);
-  else if (d.charAt(0) === '4' && d.length === 10) d = '58' + d;
-  return (d.length >= 12 && d.length <= 13 && d.slice(0,2) === '58') ? d : '';
+  const texto=String(t||'').trim();
+  if(!/^\+?[\d\s().-]+$/.test(texto))return '';
+  const d=texto.replace(/\D/g,'');
+  if(texto.startsWith('+')&&!d.startsWith('58'))return '';
+  const nacional=d.replace(/^(?:0058|58)/,'').replace(/^0/,'');
+  return /^4\d{9}$/.test(nacional)?'58'+nacional:'';
 }
 function candadoEstado(data){
   Portal._esMaster = data.esPropietario === true;
@@ -3735,85 +3749,267 @@ function cdChipMaestra(){
     });
   } catch(e){}
 }
-function _cdMsg(html, color){
-  var el = document.getElementById('cd-msg'); if (!el) return;
-  var tipo = color === '#dc2626' ? 'bad' : (color === '#16a34a' ? 'ok' : 'info');
-  el.className = 'au-msg on ' + tipo;
-  el.innerHTML = pic(tipo === 'bad' ? 'alert' : (tipo === 'ok' ? 'checkCircle' : 'clock')) + '<span>' + html + '</span>';
+// Medición operativa. Ni el teléfono, ni el código, ni el texto del error
+// forman parte del reporte. El fallo de la medición nunca bloquea el acceso.
+function eventoSMS616(intento,etapa,motivo='ok'){
+  if(!intento||Portal.vendedor||Portal._esMaster||Portal.tokenData?.esPropietario)return;
+  try {
+    llamarPortal('sms616',{intento,etapa,resultado:motivo==='ok'?'ok':'error',motivo}).catch(()=>{});
+  }catch{}
 }
-function candadoMostrar(data){
-  var sub = document.getElementById('cd-sub');
-  if (sub) sub.innerHTML = data.telRegistrado
-    ? ('Catálogo exclusivo de <b>' + (data.clienteNombre || 'tu empresa') + '</b>' + (/\.$/.test(data.clienteNombre || '') ? '' : '.') + '<br>Confirma el teléfono registrado' + (data.telHint ? ' (termina en <b>••' + data.telHint + '</b>)' : '') + ' y te enviaremos un código por SMS.')
-    : ('El acceso de <b>' + (data.clienteNombre || 'tu empresa') + '</b> está en activación.<br>Si eres el cliente, escríbenos por WhatsApp para registrar tu teléfono.');
-  var wa = document.getElementById('cd-wa');
-  if (wa) wa.href = 'https://wa.me/' + CANDADO_WA + '?text=' + encodeURIComponent('Hola Farmers, soy ' + (data.clienteNombre || 'cliente') + ' y tengo problemas para entrar al catálogo.');
-  showScreen('screen-candado');
-
-  var conf = null, verifier = null, enviando = false;
-  function bloqueo(){
-    var b = null; try { b = JSON.parse(localStorage.getItem('farmers_candado_try_' + Portal.token) || 'null'); } catch(e){}
-    if (b && b.hasta && Date.now() < b.hasta) return Math.ceil((b.hasta - Date.now()) / 60000);
-    return 0;
+function motivoSMS616(error){
+  switch(String(error?.code||'').split('/').pop()){
+    case 'network-request-failed':case 'deadline-exceeded':case 'timeout':return 'red';
+    case 'quota-exceeded':return 'cuota';
+    case 'too-many-requests':case 'resource-exhausted':return 'limite';
+    case 'captcha-check-failed':case 'missing-app-credential':case 'invalid-app-credential':
+    case 'invalid-recaptcha-token':case 'recaptcha-not-enabled':case 'missing-recaptcha-token':return 'captcha';
+    case 'invalid-phone-number':case 'missing-phone-number':return 'formato';
+    case 'invalid-verification-code':case 'missing-verification-code':return 'invalido';
+    case 'code-expired':case 'session-expired':case 'invalid-verification-id':return 'vencido';
+    case 'permission-denied':case 'unauthenticated':case 'user-disabled':return 'denegado';
+    case 'unavailable':case 'internal':case 'internal-error':case 'operation-not-allowed':
+    case 'unauthorized-domain':case 'app-not-authorized':return 'servicio';
+    default:return 'otro';
   }
-  function fallo(){
-    var b = null; try { b = JSON.parse(localStorage.getItem('farmers_candado_try_' + Portal.token) || 'null'); } catch(e){}
-    b = b || { n: 0 };
-    b.n = (b.n || 0) + 1;
-    if (b.n >= 3) { b.hasta = Date.now() + 5 * 60000; b.n = 0; }
-    localStorage.setItem('farmers_candado_try_' + Portal.token, JSON.stringify(b));
-    return b.hasta && Date.now() < b.hasta;
+}
+function mensajeSMS616(etapa,motivo){
+  const mensajes={
+    formato:'Revisa el número. Escribe los diez dígitos del celular, por ejemplo 412 123 4567.',
+    no_coincide:'Ese celular no coincide con el registrado. Revisa el número o pide ayuda por WhatsApp.',
+    limite:'Hay demasiados intentos. Espera unos minutos antes de volver a intentar.',
+    cuota:'El servicio de SMS alcanzó su límite. Pide ayuda a Farmers por WhatsApp.',
+    captcha:'No se completó la comprobación del navegador. Intenta desde Safari o Chrome con conexión estable.',
+    invalido:'El código no coincide. Revisa los seis dígitos del SMS más reciente.',
+    vencido:'El código venció. Solicita uno nuevo cuando se habilite el envío.',
+    denegado:'No hay autorización para entrar a este enlace. Solicita ayuda a Farmers por WhatsApp.'
+  };
+  if(mensajes[motivo])return mensajes[motivo];
+  const paso={
+    telefono:'No se pudo comprobar el número. Aún no hemos solicitado el SMS.',
+    envio:'No pudimos confirmar el envío. Espera antes de solicitar otro código. Si el problema continúa, pide ayuda por WhatsApp.',
+    codigo:'No pudimos comprobar el código. Intenta verificarlo de nuevo.',
+    acceso:'El código se verificó. Falta confirmar el acceso al catálogo. Pulsa «Reintentar acceso» sin pedir otro SMS.'
+  }[etapa];
+  return motivo==='red'? 'Revisa tu conexión. '+paso : paso;
+}
+const memoriaSMS616=new Map();
+let cerrarCandado616=null;
+function candadoMostrar(data){
+  cerrarCandado616?.();
+  const el=id=>document.getElementById(id), token=Portal.token;
+  const telefono=el('cd-tel'), codigo=el('cd-codigo'), boton=el('cd-btn-enviar'),
+    reenviar=el('cd-btn-reenviar'), verificar=el('cd-btn-verificar'), cambiar=el('cd-cambiar'),
+    estado=el('cd-msg'), espera=el('cd-espera'), paso1=el('cd-paso1'), paso2=el('cd-paso2');
+  const registrado=!!data.telRegistrado, pista=/^\d{2}$/.test(data.telHint||'')?' · Termina en '+data.telHint:'';
+  const titulo=data.clienteNombre||'Tu catálogo';
+  const wa=el('cd-wa');
+  wa.href='https://wa.me/'+CANDADO_WA+'?text='+encodeURIComponent('Hola, Farmers. Necesito ayuda para entrar al portal por SMS.');
+  // La clave compartida solo guarda tiempos y conteos. Las credenciales de
+  // confirmación de Firebase viven exclusivamente en esta pantalla.
+  let clave='', listo=false, ocupado=false, finalizado=false, avisoLento, reloj;
+  let intento='', verificador=null, confirmacion=null, usuario='', ultimo='';
+  const vigente=()=>!finalizado&&token===Portal.token&&el('screen-candado').classList.contains('active');
+  const registrar=(etapa,motivo)=>{if(vigente())eventoSMS616(intento,etapa,motivo)};
+  const avisar=(mensaje,tipo='info')=>{
+    estado.className='au-msg'+(mensaje?' on '+tipo:'');
+    estado.innerHTML=mensaje?pic(tipo==='bad'?'alert':tipo==='ok'?'checkCircle':'clock')+'<span>'+pEsc(mensaje)+'</span>':'';
+  };
+  function leer(){
+    const previo=memoriaSMS616.get(token)||{};
+    if(!clave)return previo;
+    try{
+      const guardado=JSON.parse(localStorage.getItem(clave)||'null');
+      if(guardado&&typeof guardado==='object'&&guardado.fecha>=Number(previo.fecha||0))return guardado;
+    }catch{}
+    return previo;
+  }
+  function guardar(cambios){
+    const anterior=leer();
+    const valor={fecha:Date.now(), n:Number(anterior.n)||0, hasta:Number(anterior.hasta)||0,
+      espera:Number(anterior.espera)||0,...cambios};
+    memoriaSMS616.set(token,valor);
+    if(clave)try{localStorage.setItem(clave,JSON.stringify(valor))}catch{}
+  }
+  function restantes(){
+    const {hasta,espera}=leer(), ahora=Date.now();
+    return Math.max(0,Math.ceil((Math.max(Number(hasta)||0,Number(espera)||0)-ahora)/1000));
+  }
+  function actualizar(){
+    if(!vigente())return;
+    const segundos=restantes(), pasoCodigo=!!(confirmacion||usuario);
+    const deshabilitado=ocupado||!listo||!registrado;
+    paso1.hidden=!registrado||pasoCodigo;
+    paso2.hidden=!pasoCodigo;
+    el('cd-titulo').textContent=usuario?'Confirma el acceso':pasoCodigo?'Ingresa tu código':registrado?'Confirma tu celular':'Acceso en activación';
+    const ayuda=!registrado?'Pide a Farmers que registre tu celular por WhatsApp.':
+      usuario?'Celular verificado':pasoCodigo?'SMS al celular que termina en '+ultimo:'Celular registrado'+pista;
+    el('cd-sub').textContent=titulo+' · '+ayuda;
+    telefono.disabled=deshabilitado||pasoCodigo;
+    boton.disabled=reenviar.disabled=deshabilitado||segundos>0||!!usuario;
+    cambiar.disabled=ocupado;
+    cambiar.hidden=reenviar.hidden=el('cd-grupo-codigo').hidden=!!usuario;
+    verificar.disabled=ocupado||!pasoCodigo;
+    el('cd-texto-verificar').textContent=usuario?'Reintentar acceso':'Verificar y entrar';
+    codigo.disabled=ocupado||!confirmacion;
+    espera.hidden=!segundos||!!usuario||!registrado;
+    espera.textContent=segundos?'Podrás pedir otro SMS en '+Math.floor(segundos/60)+':'+String(segundos%60).padStart(2,'0'):'';
+    if(segundos&&!reloj)reloj=setInterval(actualizar,1000);
+    if(!segundos&&reloj){clearInterval(reloj);reloj=null;if(!pasoCodigo&&!ocupado)avisar('Ya puedes solicitar el SMS.')}
+  }
+  function bloquear(si){
+    ocupado=si;clearTimeout(avisoLento);
+    if(si)avisoLento=setTimeout(()=>{
+      if(vigente()&&ocupado)avisar('La solicitud sigue en curso. Mantén esta página abierta. Si la espera continúa, pide ayuda por WhatsApp.');
+    },20000);
+    actualizar();
+  }
+  function limpiarCaptcha(){
+    try{verificador?.clear()}catch{}
+    verificador=null;
+  }
+  function cerrar(){
+    finalizado=true;
+    clearInterval(reloj);clearTimeout(avisoLento);
+    window.removeEventListener('storage',cambioDeEspera);
+    window.removeEventListener('pageshow',actualizar);
+    document.removeEventListener('visibilitychange',actualizar);
+    limpiarCaptcha();confirmacion=null;telefono.value=codigo.value='';
+    if(cerrarCandado616===cerrar)cerrarCandado616=null;
+  }
+  function cambioDeEspera(e){if(e.key===clave)actualizar()}
+  function uuid(){
+    try{return crypto.randomUUID()}catch{return ''}
+  }
+  function error(etapa,motivo){
+    registrar(etapa,motivo);avisar(mensajeSMS616(etapa,motivo),'bad');
+  }
+  async function solicitar(){
+    if(!vigente()||restantes())return;
+    const numero=_cdNorm(telefono.value);
+    intento=uuid();
+    if(!numero){error('telefono','formato');return}
+    let etapa='telefono';
+    try{
+      avisar('Comprobando el celular registrado…');
+      const coincide=await llamarPortal('telefono',{numero});
+      if(!vigente())return;
+      if(coincide!==true){
+        if(coincide!==false)throw new Error('respuesta');
+        const fallos=(Number(leer().n)||0)+1;
+        guardar(fallos>=3?{n:0,hasta:Date.now()+300000}:{n:fallos});
+        error('telefono','no_coincide');return;
+      }
+      registrar('telefono');
+      if(restantes())return;
+      etapa='envio';
+      avisar('Solicitando el SMS…');
+      if(!verificador)verificador=new RecaptchaVerifier(_auth,'candado-recaptcha',{size:'invisible'});
+      const respuesta=await signInWithPhoneNumber(_auth,'+'+numero,verificador);
+      guardar({espera:Date.now()+120000,n:0,hasta:0});
+      if(!vigente())return;
+      registrar('envio');
+      confirmacion=respuesta;ultimo=numero.slice(-2);
+      codigo.value='';
+      avisar('Solicitud aceptada. El SMS puede tardar hasta dos minutos. Usa el código más reciente.','ok');
+    }catch(e){
+      if(!vigente())return;
+      const motivo=motivoSMS616(e);
+      // Si se perdió la respuesta, el SMS podría estar en tránsito.
+      if(motivo==='limite'||(etapa==='envio'&&['red','servicio','otro'].includes(motivo)))guardar({espera:Date.now()+120000});
+      error(etapa,motivo);
+      limpiarCaptcha();
+    }
   }
   async function enviar(){
-    if (enviando) return;
-    var min = bloqueo();
-    if (min) { _cdMsg('Demasiados intentos. Espera ' + min + ' minuto(s) e intenta de nuevo.', '#dc2626'); return; }
-    var norm = _cdNorm(document.getElementById('cd-tel').value);
-    if (!norm) { _cdMsg('Escribe un teléfono válido (ej. 0412-1234567).', '#dc2626'); return; }
-    enviando = true;
-    try {
-      _cdMsg('Verificando…');
-      if (!await llamarPortal('telefono', { numero: norm })) {
-        var cast = fallo();
-        _cdMsg('El número ingresado no coincide con el registrado.' + (cast ? ' Espera 5 minutos.' : ''), '#dc2626');
-        enviando = false;
-        return;
-      }
-      if (!verifier) verifier = new RecaptchaVerifier(_auth, 'candado-recaptcha', { size: 'invisible' });
-      _cdMsg('Enviando código por SMS…');
-      conf = await signInWithPhoneNumber(_auth, '+' + norm, verifier);
-      document.getElementById('cd-paso2').style.display = 'block';
-      _cdMsg('Código enviado. Revisa tus mensajes (puede tardar 1-2 min).', '#16a34a');
-      try { document.getElementById('cd-codigo').focus(); } catch(e){}
-    } catch(e) {
-      var c = e && e.code || '';
-      if (c.indexOf('too-many-requests') >= 0) _cdMsg('Demasiados envíos seguidos. Espera unos minutos.', '#dc2626');
-      else if (c.indexOf('invalid-phone-number') >= 0) _cdMsg('Número inválido para SMS.', '#dc2626');
-      else _cdMsg('No se pudo enviar el SMS (' + (c || e.message) + '). Intenta de nuevo o escríbenos por WhatsApp.', '#dc2626');
-      try { if (verifier) { verifier.clear(); verifier = null; } } catch(_){}
+    if(!vigente()||ocupado||!listo||!registrado||usuario||restantes())return;
+    bloquear(true);
+    const antes=confirmacion, idPrevio=intento;
+    try{
+      // Evita poner en cola un segundo SMS desde otra pestaña.
+      if(clave&&navigator.locks?.request){
+        await navigator.locks.request(clave,{ifAvailable:true},lock=>{
+          if(lock)return solicitar();
+          if(vigente())avisar('Ya hay una solicitud en curso. Revisa la otra pestaña.');
+        });
+      }else await solicitar();
+    }catch{
+      if(vigente())avisar('El navegador no pudo iniciar la solicitud. Intenta de nuevo o pide ayuda por WhatsApp.','bad');
+    }finally{
+      if(confirmacion&&antes===confirmacion)intento=idPrevio;
+      bloquear(false);
+      if(vigente()&&confirmacion&&antes!==confirmacion)codigo.focus();
     }
-    enviando = false;
   }
-  document.getElementById('cd-btn-enviar').onclick = enviar;
-  document.getElementById('cd-btn-reenviar').onclick = enviar;
-  document.getElementById('cd-btn-verificar').onclick = async function(){
-    var cod = (document.getElementById('cd-codigo').value || '').trim();
-    if (!/^\d{6}$/.test(cod)) { _cdMsg('El código son 6 dígitos.', '#dc2626'); return; }
-    if (!conf) { _cdMsg('Primero pide el código.', '#dc2626'); return; }
-    try {
-      _cdMsg('Verificando código…');
-      await conf.confirm(cod);
-      const vigente = await llamarPortal('token');
-      if (!vigente?.autorizado) { await signOut(_auth); throw new Error('El número no está autorizado.'); }
-      Portal._esMaster = vigente.esPropietario === true;
-      Portal.tokenData = vigente; pmInit();
-      localStorage.removeItem('farmers_candado_try_' + Portal.token);
-      _cdMsg('Verificado. Entrando…', '#16a34a');
-      entrarAlPortal(vigente);
-    } catch(e) {
-      _cdMsg('Código incorrecto o vencido. Reintenta o pide uno nuevo.', '#dc2626');
+  async function comprobar(){
+    if(!vigente()||ocupado||(!usuario&&!confirmacion))return;
+    const valor=codigo.value.trim();
+    if(!usuario&&!/^\d{6}$/.test(valor)){
+      avisar('Escribe los seis dígitos del SMS.','bad');codigo.focus();return;
     }
+    bloquear(true);
+    let etapa=usuario?'acceso':'codigo';
+    try{
+      if(!usuario){
+        avisar('Verificando el código…');
+        const credencial=await confirmacion.confirm(valor);
+        if(!vigente())return;
+        registrar('codigo');codigo.value='';confirmacion=null;
+        usuario=credencial?.user?.uid||'';
+        etapa='acceso';
+      }
+      avisar('Consultando el acceso al catálogo…');
+      const mismoUsuario=()=>!!usuario&&usuario===_auth.currentUser?.uid;
+      if(!mismoUsuario())throw {code:'unauthenticated'};
+      const actual=await llamarPortal('token');
+      if(!vigente())return;
+      if(!mismoUsuario()||actual?.autorizado!==true||actual.activo===false)throw {code:'permission-denied'};
+      Portal._esMaster=actual.esPropietario===true;
+      Portal.tokenData=actual;pmInit();
+      registrar('acceso');
+      guardar({n:0,hasta:0});
+      avisar('Acceso confirmado. Abriendo el catálogo…','ok');
+      entrarAlPortal(actual);
+      cerrar();
+    }catch(e){
+      if(!vigente())return;
+      const motivo=motivoSMS616(e);
+      if(etapa==='codigo'&&motivo==='vencido'){confirmacion=null;codigo.value=''}
+      if(etapa==='acceso'&&motivo==='denegado'){usuario='';confirmacion=null}
+      error(etapa,motivo);
+    }finally{bloquear(false)}
+  }
+  cerrarCandado616=cerrar;
+  telefono.value=codigo.value='';
+  boton.onclick=reenviar.onclick=enviar;
+  verificar.onclick=comprobar;
+  cambiar.onclick=()=>{
+    if(ocupado||usuario)return;
+    confirmacion=null;codigo.value='';avisar('');actualizar();telefono.focus();
   };
+  telefono.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();enviar()}};
+  codigo.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();comprobar()}};
+  window.addEventListener('storage',cambioDeEspera);
+  window.addEventListener('pageshow',actualizar);
+  document.addEventListener('visibilitychange',actualizar);
+  avisar('');showScreen('screen-candado');actualizar();
+  (async()=>{
+    try{
+      const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('espera-sms:'+token));
+      clave='farmers:espera616:'+Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+    }catch{}
+    if(!vigente())return;
+    // Respetar un bloqueo de la versión anterior sin volver a escribir la clave antigua.
+    try{
+      if(clave&&!leer().fecha){
+        const previo=JSON.parse(localStorage.getItem('farmers_candado_try_'+token)||'null');
+        if(previo&&Number.isInteger(previo.n)&&previo.n>=0&&previo.n<3)
+          guardar({n:previo.n,hasta:Number(previo.hasta)>Date.now()?Math.min(previo.hasta,Date.now()+300000):0});
+      }
+    }catch{}
+    listo=true;actualizar();
+    if(restantes()&&registrado)avisar('Si aún tienes otra pestaña con la verificación, continúa allí. Si recargaste la página, podrás solicitar otro código al terminar la espera.');
+  })();
 }
 
 /* ═══ v2026.10.23 MODO VENDEDOR ═══════════════════════════════════════════
